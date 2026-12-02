@@ -723,9 +723,7 @@ input.mega { height: calc(var(--num) * 1.12); }
   letter-spacing: -0.005em;
 }
 
-/* Le grand numéro en pêche assombrie : la pêche claire n'atteint que 2,6:1 sur la carte grise,
-   sous le seuil de 3:1 des grands corps. La foncée fait 4,0:1. Validé par Isaure le 02/12/2026. */
-.mega.accent { color: var(--rubric-deep); }
+.mega.accent { color: var(--rubric); }
 .mega[aria-invalid='true'] { color: var(--rubric-deep); }
 .hint { font-size: 0.8rem; }
 .hint.bad { color: var(--rubric-deep); }
