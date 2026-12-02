@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { t } from '../lib/i18n'
 import { labelFor } from '../lib/labels'
 import { parseBook, toRoman } from '../lib/roman'
@@ -67,6 +67,12 @@ const verseIsWord = computed(() => {
   return !!s && !/^\d+$/.test(s)
 })
 const message = ref('')
+/** Quel champ l'erreur vise : lu par `aria-invalid`, pour qu'un lecteur d'écran l'annonce. */
+const badField = ref<'book' | 'verse' | null>(null)
+watch(message, (m) => { if (!m) badField.value = null })
+/* Identifiants pour relier chaque champ à son indication et au message d'erreur. */
+const uid = useId()
+const ids = { bookHint: `${uid}-bh`, verseHint: `${uid}-vh`, msg: `${uid}-msg` }
 const verseEl = ref<HTMLInputElement | null>(null)
 
 function syncFromTrack() {
@@ -271,8 +277,9 @@ function bumpVerse(dir: 1 | -1, big: boolean) {
 
 /* Une erreur secoue le bloc : à l'écran, c'est plus clair qu'une ligne de texte de plus. */
 const shaking = ref(false)
-function fail(msg: string) {
+function fail(msg: string, field: 'book' | 'verse' | null = null) {
   message.value = msg
+  badField.value = field
   shaking.value = false
   requestAnimationFrame(() => (shaking.value = true))
   setTimeout(() => (shaking.value = false), 500)
@@ -280,11 +287,11 @@ function fail(msg: string) {
 
 function submit() {
   message.value = ''
-  if (!bookInput.value.trim()) return fail(t.value.errEmptyBook)
-  if (!bookOk.value) return fail(t.value.errBook(LAST_BOOK))
+  if (!bookInput.value.trim()) return fail(t.value.errEmptyBook, 'book')
+  if (!bookOk.value) return fail(t.value.errBook(LAST_BOOK), 'book')
   const verse = readVerse(verseInput.value)
   const [min, max] = range.value!
-  if (verse === null || verse < min || verse > max) return fail(t.value.errVerse(min, max))
+  if (verse === null || verse < min || verse > max) return fail(t.value.errVerse(min, max), 'verse')
   const tr = props.catalog.find(book.value!, verse)
   if (!tr) return fail(t.value.errMissing)
   emit('pick', tr)
@@ -375,14 +382,16 @@ const chainOpts = computed(() => [
             maxlength="16"
             placeholder="VII"
             :aria-label="t.book"
-            :aria-invalid="!!bookInput.trim() && !bookOk"
+            :aria-invalid="badField === 'book' || (!!bookInput.trim() && !bookOk)"
+            :aria-describedby="`${ids.bookHint} ${ids.msg}`"
+            data-focus="book"
             @input="onBookInput"
             @keydown="onBookKey"
             @keydown.up.prevent="bumpBook(1, $event.shiftKey)"
             @keydown.down.prevent="bumpBook(-1, $event.shiftKey)"
           />
         </span>
-        <span class="micro hint" :class="{ bad: !!bookInput.trim() && !bookOk }">{{ bookHint || '&nbsp;' }}</span>
+        <span :id="ids.bookHint" class="micro hint" :class="{ bad: !!bookInput.trim() && !bookOk }">{{ bookHint || '&nbsp;' }}</span>
       </label>
 
       <label class="slot verse">
@@ -410,22 +419,28 @@ const chainOpts = computed(() => [
             maxlength="16"
             :placeholder="litanyInBook ? '' : '56'"
             :aria-label="t.verse"
+            :aria-invalid="badField === 'verse'"
+            :aria-describedby="`${ids.verseHint} ${ids.msg}`"
+            data-focus="verse"
             @input="message = ''"
             @keydown.enter.prevent="submit"
             @keydown.up.prevent="bumpVerse(1, $event.shiftKey)"
             @keydown.down.prevent="bumpVerse(-1, $event.shiftKey)"
           />
         </span>
-        <span class="micro hint">{{ verseHint || '&nbsp;' }}</span>
+        <span :id="ids.verseHint" class="micro hint">{{ verseHint || '&nbsp;' }}</span>
       </label>
     </div>
 
-    <button v-if="!track" class="go" type="button" @click="submit">
+    <button v-if="!track" class="go" type="button" data-focus="primary" @click="submit">
       <span>{{ t.listen }}</span>
       <Icon name="arrow" />
     </button>
 
-    <p v-if="message" class="msg" role="status" aria-live="polite">{{ message }}</p>
+    <!-- Le message visible apparaît et disparaît ; l'annonce, elle, passe par une zone qui
+         existe en permanence — une zone « live » insérée à la volée n'est pas toujours lue. -->
+    <p v-if="message" class="msg" aria-hidden="true">{{ message }}</p>
+    <p :id="ids.msg" class="sr-only" role="status" aria-live="polite">{{ message }}</p>
 
     <template v-if="track">
       <!-- Progression : un rail qui s'épaissit et sort sa tête dès qu'on l'approche. -->
@@ -435,11 +450,12 @@ const chainOpts = computed(() => [
         :class="{ busy: loading && !error, live: scrubbing }"
         role="slider"
         tabindex="0"
-        :aria-label="t.verse"
+        :aria-label="t.position"
+        data-focus="scrub"
         :aria-valuemin="0"
         :aria-valuemax="Math.round(duration)"
         :aria-valuenow="Math.round(current)"
-        :aria-valuetext="formatTime(current)"
+        :aria-valuetext="`${formatTime(current)} / ${formatTime(duration)}`"
         @pointerdown="down"
         @pointermove="move"
         @pointerup="up"
@@ -464,6 +480,7 @@ const chainOpts = computed(() => [
           type="button"
           class="primary"
           :class="{ pulse }"
+          data-focus="primary"
           :disabled="!dirty && error"
           @click="dirty ? submit() : onToggle()"
         >
@@ -471,18 +488,19 @@ const chainOpts = computed(() => [
           <span>{{ dirty ? t.listen : playing ? t.pause : t.play }}</span>
           <Icon v-if="dirty" name="arrow" />
         </button>
-        <button type="button" :disabled="!hasPrev" :aria-label="t.prev" :title="t.prev" @click="emit('prev')">
+        <button type="button" data-focus="prev" :disabled="!hasPrev" :aria-label="t.prev" :title="t.prev" @click="emit('prev')">
           <Icon name="prev" /><span>{{ t.prev }}</span>
         </button>
-        <button type="button" :aria-label="t.replay" :title="t.replay" @click="restart">
+        <button type="button" data-focus="replay" :aria-label="t.replay" :title="t.replay" @click="restart">
           <Icon name="restart" /><span>{{ t.replay }}</span>
         </button>
-        <button type="button" :disabled="!hasNext" :aria-label="t.next" :title="t.next" @click="emit('next')">
+        <button type="button" data-focus="next" :disabled="!hasNext" :aria-label="t.next" :title="t.next" @click="emit('next')">
           <Icon name="next" /><span>{{ t.next }}</span>
         </button>
         <button
           type="button"
           :class="{ done: copied }"
+          data-focus="share"
           :aria-label="copied ? t.copied : t.share"
           :title="copied ? t.copied : t.share"
           @click="share"
@@ -501,6 +519,7 @@ const chainOpts = computed(() => [
             type="button"
             :class="{ on: chain === o.v }"
             :aria-pressed="chain === o.v"
+            :data-focus="`chain-${o.v}`"
             @click="emit('chain', o.v)"
           >
             {{ o.label }}

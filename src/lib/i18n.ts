@@ -14,6 +14,7 @@ const messages = {
     chooseTitle: 'Tria un verset',
     book: 'Llibre',
     verse: 'Verset',
+    position: 'Posició dins del verset',
     listen: 'Escoltar',
     epigraphs: 'Epígrafs',
     hypographs: 'Hipògrafs',
@@ -59,6 +60,7 @@ const messages = {
     chooseTitle: 'Elige un versículo',
     book: 'Libro',
     verse: 'Versículo',
+    position: 'Posición en el versículo',
     listen: 'Escuchar',
     epigraphs: 'Epígrafes',
     hypographs: 'Hipógrafes',
@@ -104,6 +106,7 @@ const messages = {
     chooseTitle: 'Choisis un verset',
     book: 'Livre',
     verse: 'Verset',
+    position: 'Position dans le verset',
     listen: 'Écouter',
     epigraphs: 'Épigraphes',
     hypographs: 'Hypographes',
@@ -184,6 +187,9 @@ function initialLang(): Lang {
   // sert la racine. Un visiteur catalan ou espagnol la trouve d'un clic, et son choix est gardé.
   return nav === 'es' ? 'es' : nav === 'ca' ? 'ca' : 'fr'
 }
+
+/** Nom de chaque langue dans sa propre langue : c'est ainsi qu'un lecteur d'écran doit l'annoncer. */
+export const LANG_NAMES = Object.fromEntries(LANGS.map((l) => [l, messages[l].langName])) as Record<Lang, string>
 
 export const lang = ref<Lang>(initialLang())
 export const t = computed(() => messages[lang.value])

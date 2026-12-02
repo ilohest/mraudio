@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LANGS, lang, setLang } from '../lib/i18n'
+import { LANGS, LANG_NAMES, lang, setLang } from '../lib/i18n'
 </script>
 
 <template>
@@ -10,6 +10,8 @@ import { LANGS, lang, setLang } from '../lib/i18n'
       type="button"
       :class="{ on: l === lang }"
       :aria-pressed="l === lang"
+      :aria-label="LANG_NAMES[l]"
+      :lang="l"
       @click="setLang(l)"
     >
       {{ l.toUpperCase() }}

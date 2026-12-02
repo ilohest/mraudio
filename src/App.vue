@@ -16,9 +16,23 @@ const player = usePlayer()
 const drawn = ref(false)
 const stage = ref<HTMLElement | null>(null)
 
-function open(tr: Track, opts: { drawn?: boolean; autoplay?: boolean } = {}) {
+/* Annonce pour les lecteurs d'écran : un tirage ou un saut de verset ne dit rien à qui ne
+   voit pas l'écran, sinon. La zone existe en permanence, on ne fait qu'en changer le texte. */
+const announce = ref('')
+
+function open(tr: Track, opts: { drawn?: boolean; autoplay?: boolean; announce?: boolean } = {}) {
   if (!catalog.value) return
+  /* La carte du lecteur est remontée à chaque piste (voir son `:key`) : le contrôle qui avait
+     le focus disparaît, et le focus retomberait au début de la page. On note lequel c'était
+     pour le rendre à son remplaçant. Après une saisie validée, le focus va au bouton de
+     lecture : c'est la suite logique, et la case qu'on vient de remplir n'a plus rien à dire. */
+  const was = document.activeElement as HTMLElement | null
+  const where = was && stage.value?.contains(was) ? (was.dataset.focus ?? null) : null
   drawn.value = !!opts.drawn
+  if (opts.announce) {
+    announce.value = ''
+    nextTick(() => (announce.value = shortLabel(tr, t.value)))
+  }
   player.load(tr, catalog.value.url(tr), opts.autoplay ?? true)
   history.replaceState(null, '', urlFor(lang.value, `${tr.book}/${tr.verse}${tr.part}`))
   /* On ne ramène la carte à l'écran que si elle en est entièrement sortie. La version
@@ -27,19 +41,24 @@ function open(tr: Track, opts: { drawn?: boolean; autoplay?: boolean } = {}) {
   nextTick(() => {
     const el = stage.value
     if (!el) return
+    if (where) {
+      const want = where === 'book' || where === 'verse' ? 'primary' : where
+      const pick = (k: string) => el.querySelector<HTMLElement>(`[data-focus="${k}"]:not(:disabled)`)
+      ;(pick(want) ?? pick('primary'))?.focus({ preventScroll: true })
+    }
     const r = el.getBoundingClientRect()
     if (r.bottom <= 0 || r.top >= innerHeight) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
 }
 
 function draw() {
-  if (catalog.value) open(catalog.value.random(player.track.value), { drawn: true })
+  if (catalog.value) open(catalog.value.random(player.track.value), { drawn: true, announce: true })
 }
 
 function step(dir: 1 | -1) {
   const tr = player.track.value
   const next = tr && catalog.value?.neighbour(tr, dir)
-  if (next) open(next)
+  if (next) open(next, { announce: true })
 }
 
 /* Écoute suivie : ce qu'on fait quand un verset se termine. Le choix se garde d'une
@@ -159,6 +178,7 @@ onMounted(() => addEventListener('keydown', onKey))
       </header>
 
       <DrawBar v-if="catalog" @draw="draw" />
+      <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
 
       <main ref="stage" class="card pane" :class="{ idle: !player.track.value }">
       <NowPlaying
