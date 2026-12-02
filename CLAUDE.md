@@ -22,10 +22,10 @@ Principes, à respecter pour toute évolution :
 - **Fond blanc** `#fff`, contenu posé dans des **cartes** à fond clair `#f2f1f0`, **rayon 12 px**,
   gouttière de 16 px. Une seule carte crème `#fff5bb` : le titre. Aucune ombre portée.
 - Palette « burnt peach », choisie par Isaure : crème `#fff5bb`, carte `#f2f1f0`, encre `#222`,
-  accent `#e27960`. **Un seul rouge** sur la page : les aplats, le rail de progression, les survols
-  et le grand numéro du verset. `--rubric-deep` `#c25434` est le même, assombri, et ne sert qu'aux
-  petits corps — messages d'erreur, anneaux de focus — où la pêche claire tombe sous le contraste
-  lisible (2,6:1 sur la carte grise).
+  accent `#e27960`. **Un seul rouge** sur la page : les aplats, le rail de progression, les survols.
+  `--rubric-deep` `#c25434` est le même, assombri, et sert partout où il est **écrit** —
+  le grand numéro du verset, messages d'erreur, anneaux de focus — où la pêche claire tombe
+  sous le contraste lisible (2,6:1 sur la carte grise, contre 4,0:1).
 - **Pas de mode sombre**, à la demande d'Isaure. `color-scheme: light` est posé sur `:root` pour
   que le navigateur n'assombrisse pas les champs. Ne pas réintroduire `prefers-color-scheme`.
 - Deux fontes, **auto-hébergées**, toutes deux de Collletttivo et sous SIL Open Font License 1.1 :
@@ -196,8 +196,8 @@ la page sous les doigts.
 - **Sur un aplat pêche, le texte est à l'encre**, jamais blanc : blanc 2,9:1, encre 5,4:1.
   Validé par Isaure le 02/12/2026, à une condition : **la couleur des boutons ne change pas**,
   seul le texte change.
-- Reste en dessous du seuil : le **grand numéro du verset**, pêche sur gris, 2,6:1 pour 3:1
-  requis en grand corps. Laissé tel quel, c'est le choix de couleur d'Isaure.
+- Le **grand numéro du verset** est en `--rubric-deep` depuis le 02/12/2026 (4,0:1, pour 3:1
+  requis en grand corps) : en pêche claire il n'atteignait que 2,6:1. Validé par Isaure.
 
 Détails à ne pas casser :
 - **Le tirage est l'action principale** : pleine largeur, imprimée en plein, juste sous le titre,
