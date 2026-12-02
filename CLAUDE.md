@@ -193,9 +193,11 @@ la page sous les doigts.
 - La barre de lecture s'appelle « Position dans le verset » (`position`) — pas « Verset », déjà
   pris par le champ. Lecture / Pause porte un `aria-label` qui suit son état.
 - Les langues sont annoncées par leur nom, avec leur `lang` (`LANG_NAMES`), sinon « C A », « E S ».
-- **Couleurs inchangées, à la demande d'Isaure** (02/12/2026) : le blanc sur pêche des boutons
-  (survols, « Lien copié ») reste à 2,9:1, et le grand numéro du verset, pêche sur gris, à 2,6:1.
-  Ne pas les « corriger » sans elle.
+- **Sur un aplat pêche, le texte est à l'encre**, jamais blanc : blanc 2,9:1, encre 5,4:1.
+  Validé par Isaure le 02/12/2026, à une condition : **la couleur des boutons ne change pas**,
+  seul le texte change.
+- Reste en dessous du seuil : le **grand numéro du verset**, pêche sur gris, 2,6:1 pour 3:1
+  requis en grand corps. Laissé tel quel, c'est le choix de couleur d'Isaure.
 
 Détails à ne pas casser :
 - **Le tirage est l'action principale** : pleine largeur, imprimée en plein, juste sous le titre,

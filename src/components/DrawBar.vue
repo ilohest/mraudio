@@ -41,7 +41,8 @@ function onClick() {
   text-align: left;
   transition:
     transform 0.3s cubic-bezier(0.34, 1.5, 0.64, 1),
-    background 0.22s ease;
+    background 0.22s ease,
+    color 0.22s ease;
 }
 .label {
   font-family: var(--display);
@@ -62,16 +63,17 @@ function onClick() {
    le bouton reste allumé. Tout ce qui réagit au survol est donc réservé aux pointeurs
    qui survolent vraiment. L'appui, lui, garde son retour par :active. */
 @media (hover: hover) {
-  .draw:hover:not(:disabled) { background: var(--rubric); transform: translateY(-3px); }
+  /* Sur la pêche, le texte passe à l'encre : le blanc n'y atteint que 2,9:1, l'encre 5,4:1. */
+  .draw:hover:not(:disabled) { background: var(--rubric); color: var(--ink); transform: translateY(-3px); }
   .draw:hover:not(:disabled) .arrow { transform: translateX(16px); }
 }
 .draw:active:not(:disabled) { transform: scale(0.985); }
 .draw.firing { animation: fire 0.42s cubic-bezier(0.34, 1.6, 0.64, 1); }
 .draw.firing .arrow { animation: fly 0.42s cubic-bezier(0.34, 1.6, 0.64, 1); }
 @keyframes fire {
-  0% { background: var(--rubric); transform: scale(0.985); }
-  40% { background: var(--rubric); transform: scale(1.012); }
-  100% { background: var(--ink); transform: none; }
+  0% { background: var(--rubric); color: var(--ink); transform: scale(0.985); }
+  40% { background: var(--rubric); color: var(--ink); transform: scale(1.012); }
+  100% { background: var(--ink); color: var(--bg); transform: none; }
 }
 @keyframes fly {
   0% { transform: translateX(0); }
