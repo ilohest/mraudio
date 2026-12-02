@@ -750,7 +750,7 @@ input.mega { height: calc(var(--num) * 1.12); }
     color 0.2s ease;
 }
 @media (hover: hover) {
-  .go:hover { background: var(--rubric); border-color: var(--rubric); color: var(--ink); transform: translateY(-3px); }
+  .go:hover { background: var(--rubric); border-color: var(--rubric); transform: translateY(-3px); }
 }
 .go:active { transform: scale(0.98); }
 .go:focus-visible { outline: 3px solid var(--rubric-deep); outline-offset: 3px; }
@@ -871,13 +871,12 @@ input.mega { height: calc(var(--num) * 1.12); }
     color: var(--bg);
     transform: translateY(-2px);
   }
-  .controls .primary:hover:not(:disabled) { background: var(--rubric); border-color: var(--rubric); color: var(--ink); }
+  .controls .primary:hover:not(:disabled) { background: var(--rubric); border-color: var(--rubric); }
 }
 .controls button:active:not(:disabled) { transform: scale(0.96); }
 .controls button:disabled { color: var(--dim); background: transparent; cursor: default; }
 .controls button:focus-visible { outline: 2px solid var(--rubric-deep); outline-offset: 2px; }
-/* Sur la pêche, le texte est à l'encre : le blanc n'y atteint que 2,9:1, l'encre 5,4:1. */
-.controls button.done { background: var(--rubric); border-color: var(--rubric); color: var(--ink); }
+.controls button.done { background: var(--rubric); border-color: var(--rubric); color: var(--bg); }
 
 /* La lecture est la seule commande imprimée en plein. */
 .controls .primary {
