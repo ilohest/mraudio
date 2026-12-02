@@ -177,6 +177,27 @@ est **entièrement** sortie de l'écran. La première version la recentrait dès
 bas — sur téléphone, où la carte est plus haute que l'écran, chaque tirage faisait donc défiler
 la page sous les doigts.
 
+**Accessibilité** (audit du 02/12/2026, le site devant être envoyé à une personne aveugle) :
+- **`NowPlaying` n'est recréé qu'au changement de langue** (`:key="lang"` dans `App.vue`), jamais
+  au changement de verset. Recréé à chaque verset, il perdait le focus : après Entrée, ou sur
+  « Verset précédent », il retombait en haut de la page. Quand l'élément focalisé disparaît
+  malgré tout (« Écouter » qui cède la place aux commandes, champ remplacé par le rouleau),
+  `keepFocus()` le pose sur Lecture / Pause. L'entrée des cases est rejouée à la main
+  (`entering`, animation `lift-again` : un même nom d'animation ne repartirait pas).
+- **Une zone `aria-live` permanente** dans `App.vue` annonce ce qui s'ouvre (« Livre V, Verset 22 ») :
+  tirage, saisie, précédent / suivant, écoute suivie. Pas au chargement d'un lien. Le message
+  d'erreur (`#np-msg`) est lui aussi **toujours présent**, vide : une zone injectée à la volée
+  n'est pas toujours lue.
+- Les champs portent `aria-invalid` (le fautif, via `bad`) et `aria-describedby` vers l'indice
+  et le message. La plage « 0 – 104 » a une version parlée, « Versets 0 à 104 » (`verseRange`).
+- La barre de lecture s'appelle « Position dans le verset » (`position`) — pas « Verset », déjà
+  pris par le champ. Lecture / Pause porte un `aria-label` qui suit son état.
+- Les langues sont annoncées par leur nom, avec leur `lang` (`LANG_NAMES`), sinon « C A », « E S ».
+- **Sur un aplat pêche, le texte est à l'encre**, jamais blanc : blanc 2,9:1, encre 5,4:1.
+- Reste en dessous du seuil : le **grand numéro du verset**, pêche sur gris, 2,6:1 pour 3:1
+  requis en grand corps. Laissé tel quel, c'est le choix de couleur d'Isaure ; `--rubric-deep`
+  y ferait 4,0:1.
+
 Détails à ne pas casser :
 - **Le tirage est l'action principale** : pleine largeur, imprimée en plein, juste sous le titre,
   grande cible, gros corps. Le public visé est âgé — ne jamais le reléguer dans une colonne,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '../lib/i18n'
 import { labelFor } from '../lib/labels'
 import { parseBook, toRoman } from '../lib/roman'
@@ -67,7 +67,11 @@ const verseIsWord = computed(() => {
   return !!s && !/^\d+$/.test(s)
 })
 const message = ref('')
+/** Le champ fautif, pour `aria-invalid` : une erreur se voit en rouge, elle doit aussi se dire. */
+const bad = ref<'book' | 'verse' | null>(null)
 const verseEl = ref<HTMLInputElement | null>(null)
+const root = ref<HTMLElement | null>(null)
+const primary = ref<HTMLButtonElement | null>(null)
 
 function syncFromTrack() {
   const tr = props.track
@@ -125,19 +129,62 @@ function sameWidthNumbers(d: number) {
   return Array.from({ length: Math.min(hi - lo + 1, 60) }, (_, i) => String(lo + i))
 }
 
+/**
+ * Le composant n'est plus recréé à chaque verset (voir App.vue) : c'est ce qui garde le
+ * focus là où il était. Restent les cas où l'élément focalisé disparaît — le bouton
+ * « Écouter » qui cède la place aux commandes, un champ remplacé par le rouleau, un bouton
+ * « Verset précédent » qui devient inactif. Le focus retomberait alors en haut de la page :
+ * on le pose sur Lecture / Pause, la commande dont on a besoin juste après.
+ */
+let hadFocus = false
+watch(
+  () => props.track?.id,
+  () => {
+    hadFocus = !!root.value?.contains(document.activeElement)
+  },
+  { flush: 'pre' },
+)
+function keepFocus() {
+  if (!hadFocus) return
+  hadFocus = false
+  nextTick(() => {
+    const a = document.activeElement
+    if (!a || a === document.body || !root.value?.contains(a)) primary.value?.focus()
+  })
+}
+
+/* Les cases rejouent leur entrée à chaque verset, comme quand le composant était recréé. */
+const entering = ref(false)
+function replayEntrance() {
+  entering.value = false
+  requestAnimationFrame(() => (entering.value = true))
+}
+
+let mounted = false
 watch(
   () => props.track?.id,
   () => {
     clearTimeout(timer)
     syncFromTrack()
     message.value = ''
+    bad.value = null
     rolling.value = false
+    if (mounted) {
+      keepFocus()
+      replayEntrance()
+    }
+    mounted = true
     const tr = props.track
     if (!tr || !props.drawn || reduced || !label.value?.numeral || tr.verse < 1) return
     bookReel.value = reelOf(toRoman(tr.book), ROMANS)
     verseReel.value = reelOf(String(tr.verse), sameWidthNumbers(String(tr.verse).length))
     rolling.value = true
-    timer = window.setTimeout(() => (rolling.value = false), 2700)
+    timer = window.setTimeout(() => {
+      // Le champ revient à la place du rouleau : si le focus était dans la carte, il y reste.
+      hadFocus = !!root.value?.contains(document.activeElement)
+      rolling.value = false
+      keepFocus()
+    }, 2700)
   },
   { immediate: true },
 )
@@ -195,6 +242,10 @@ const bookHint = computed(() => {
  * seulement à ce qui joue : taper le dernier numéro suffit à l'annoncer.
  */
 // Une plage « 0 – 0 » ne dit rien : les litanies n'ont pas de versets à parcourir.
+/** La même plage, en toutes lettres pour les lecteurs d'écran : « 0 – 104 » se lit mal. */
+const verseHintSpoken = computed(() =>
+  !range.value || book.value === LITANIES_BOOK ? '' : t.value.verseRange(range.value[0], range.value[1]),
+)
 const verseHint = computed(() =>
   rolling.value || !range.value || book.value === LITANIES_BOOK
     ? ''
@@ -240,6 +291,7 @@ function onBookKey(e: KeyboardEvent) {
 }
 function onBookInput() {
   message.value = ''
+  bad.value = null
   // Les litanies n'ont pas de verset : la case d'en face n'a plus rien à dire, et un numéro
   // resté là ferait échouer la validation sur une plage « 0 – 0 » incompréhensible.
   if (readBook(bookInput.value) === LITANIES_BOOK) verseInput.value = ''
@@ -271,8 +323,9 @@ function bumpVerse(dir: 1 | -1, big: boolean) {
 
 /* Une erreur secoue le bloc : à l'écran, c'est plus clair qu'une ligne de texte de plus. */
 const shaking = ref(false)
-function fail(msg: string) {
+function fail(msg: string, field: 'book' | 'verse') {
   message.value = msg
+  bad.value = field
   shaking.value = false
   requestAnimationFrame(() => (shaking.value = true))
   setTimeout(() => (shaking.value = false), 500)
@@ -280,13 +333,14 @@ function fail(msg: string) {
 
 function submit() {
   message.value = ''
-  if (!bookInput.value.trim()) return fail(t.value.errEmptyBook)
-  if (!bookOk.value) return fail(t.value.errBook(LAST_BOOK))
+  bad.value = null
+  if (!bookInput.value.trim()) return fail(t.value.errEmptyBook, 'book')
+  if (!bookOk.value) return fail(t.value.errBook(LAST_BOOK), 'book')
   const verse = readVerse(verseInput.value)
   const [min, max] = range.value!
-  if (verse === null || verse < min || verse > max) return fail(t.value.errVerse(min, max))
+  if (verse === null || verse < min || verse > max) return fail(t.value.errVerse(min, max), 'verse')
   const tr = props.catalog.find(book.value!, verse)
-  if (!tr) return fail(t.value.errMissing)
+  if (!tr) return fail(t.value.errMissing, 'verse')
   emit('pick', tr)
 }
 
@@ -343,7 +397,7 @@ const chainOpts = computed(() => [
 </script>
 
 <template>
-  <article class="now" :class="{ idle: !track }">
+  <article ref="root" class="now" :class="{ idle: !track, entering }">
     <p v-if="standing" class="standing">
       <span v-if="standing.kicker" class="micro">{{ standing.kicker }}</span>
       <span class="name">{{ standing.name }}</span>
@@ -375,14 +429,15 @@ const chainOpts = computed(() => [
             maxlength="16"
             placeholder="VII"
             :aria-label="t.book"
-            :aria-invalid="!!bookInput.trim() && !bookOk"
+            :aria-invalid="bad === 'book' || (!!bookInput.trim() && !bookOk)"
+            aria-describedby="np-book-hint np-msg"
             @input="onBookInput"
             @keydown="onBookKey"
             @keydown.up.prevent="bumpBook(1, $event.shiftKey)"
             @keydown.down.prevent="bumpBook(-1, $event.shiftKey)"
           />
         </span>
-        <span class="micro hint" :class="{ bad: !!bookInput.trim() && !bookOk }">{{ bookHint || '&nbsp;' }}</span>
+        <span id="np-book-hint" class="micro hint" :class="{ bad: !!bookInput.trim() && !bookOk }">{{ bookHint || '&nbsp;' }}</span>
       </label>
 
       <label class="slot verse">
@@ -410,13 +465,16 @@ const chainOpts = computed(() => [
             maxlength="16"
             :placeholder="litanyInBook ? '' : '56'"
             :aria-label="t.verse"
-            @input="message = ''"
+            :aria-invalid="bad === 'verse'"
+            aria-describedby="np-verse-hint np-msg"
+            @input="message = ''; bad = null"
             @keydown.enter.prevent="submit"
             @keydown.up.prevent="bumpVerse(1, $event.shiftKey)"
             @keydown.down.prevent="bumpVerse(-1, $event.shiftKey)"
           />
         </span>
-        <span class="micro hint">{{ verseHint || '&nbsp;' }}</span>
+        <span class="micro hint" aria-hidden="true">{{ verseHint || '&nbsp;' }}</span>
+        <span id="np-verse-hint" class="sr-only">{{ verseHintSpoken }}</span>
       </label>
     </div>
 
@@ -425,7 +483,9 @@ const chainOpts = computed(() => [
       <Icon name="arrow" />
     </button>
 
-    <p v-if="message" class="msg" role="status" aria-live="polite">{{ message }}</p>
+    <!-- Toujours présente, même vide : une zone annoncée qu'on injecte à la volée n'est
+         pas toujours lue. Elle ne prend de place que lorsqu'elle a quelque chose à dire. -->
+    <p id="np-msg" class="msg" :class="{ empty: !message }" role="status" aria-live="polite">{{ message }}</p>
 
     <template v-if="track">
       <!-- Progression : un rail qui s'épaissit et sort sa tête dès qu'on l'approche. -->
@@ -435,7 +495,7 @@ const chainOpts = computed(() => [
         :class="{ busy: loading && !error, live: scrubbing }"
         role="slider"
         tabindex="0"
-        :aria-label="t.verse"
+        :aria-label="t.position"
         :aria-valuemin="0"
         :aria-valuemax="Math.round(duration)"
         :aria-valuenow="Math.round(current)"
@@ -461,9 +521,11 @@ const chainOpts = computed(() => [
 
       <nav class="controls">
         <button
+          ref="primary"
           type="button"
           class="primary"
           :class="{ pulse }"
+          :aria-label="dirty ? t.listen : playing ? t.pause : t.play"
           :disabled="!dirty && error"
           @click="dirty ? submit() : onToggle()"
         >
@@ -595,6 +657,13 @@ const chainOpts = computed(() => [
   animation: lift 0.62s cubic-bezier(0.22, 1.15, 0.3, 1) both;
 }
 .slot.verse { animation-delay: 0.07s; }
+/* Rejouée à chaque verset : le composant n'est plus recréé, l'animation ne repartirait pas.
+   Le nom de l'animation change, sinon le navigateur ne la relance pas. */
+.now.entering .slot, .now.entering .standing { animation-name: lift-again; }
+@keyframes lift-again {
+  from { opacity: 0; transform: translateY(18px) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
 /* Le filet qui sépare les deux cases est en retrait égal en haut et en bas. */
 .slot.verse::before {
   content: '';
@@ -681,7 +750,7 @@ input.mega { height: calc(var(--num) * 1.12); }
     color 0.2s ease;
 }
 @media (hover: hover) {
-  .go:hover { background: var(--rubric); border-color: var(--rubric); transform: translateY(-3px); }
+  .go:hover { background: var(--rubric); border-color: var(--rubric); color: var(--ink); transform: translateY(-3px); }
 }
 .go:active { transform: scale(0.98); }
 .go:focus-visible { outline: 3px solid var(--rubric-deep); outline-offset: 3px; }
@@ -692,6 +761,7 @@ input.mega { height: calc(var(--num) * 1.12); }
   font: 400 0.95rem/1.4 var(--sans);
   color: var(--rubric-deep);
 }
+.msg.empty { padding: 0; }
 
 .scrub {
   flex: none;
@@ -801,12 +871,13 @@ input.mega { height: calc(var(--num) * 1.12); }
     color: var(--bg);
     transform: translateY(-2px);
   }
-  .controls .primary:hover:not(:disabled) { background: var(--rubric); border-color: var(--rubric); }
+  .controls .primary:hover:not(:disabled) { background: var(--rubric); border-color: var(--rubric); color: var(--ink); }
 }
 .controls button:active:not(:disabled) { transform: scale(0.96); }
 .controls button:disabled { color: var(--dim); background: transparent; cursor: default; }
 .controls button:focus-visible { outline: 2px solid var(--rubric-deep); outline-offset: 2px; }
-.controls button.done { background: var(--rubric); border-color: var(--rubric); color: var(--bg); }
+/* Sur la pêche, le texte est à l'encre : le blanc n'y atteint que 2,9:1, l'encre 5,4:1. */
+.controls button.done { background: var(--rubric); border-color: var(--rubric); color: var(--ink); }
 
 /* La lecture est la seule commande imprimée en plein. */
 .controls .primary {

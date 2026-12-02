@@ -49,6 +49,9 @@ const messages = {
     keyVerse: 'Verset anterior o següent',
     keyDraw: 'Obrir-ne un altre a l’atzar',
     langName: 'Català',
+    langLabel: 'Llengua',
+    position: 'Posició en el verset',
+    verseRange: (min: number, max: number) => `Versets ${min} a ${max}`,
   },
   es: {
     work: 'El Mensaje Reencontrado',
@@ -94,6 +97,9 @@ const messages = {
     keyVerse: 'Versículo anterior o siguiente',
     keyDraw: 'Abrir otro al azar',
     langName: 'Español',
+    langLabel: 'Idioma',
+    position: 'Posición en el versículo',
+    verseRange: (min: number, max: number) => `Versículos ${min} a ${max}`,
   },
   fr: {
     work: 'Le Message Retrouvé',
@@ -139,6 +145,9 @@ const messages = {
     keyVerse: 'Verset précédent ou suivant',
     keyDraw: 'En ouvrir un autre au hasard',
     langName: 'Français',
+    langLabel: 'Langue',
+    position: 'Position dans le verset',
+    verseRange: (min: number, max: number) => `Versets ${min} à ${max}`,
   },
 } as const
 
@@ -184,6 +193,10 @@ function initialLang(): Lang {
   // sert la racine. Un visiteur catalan ou espagnol la trouve d'un clic, et son choix est gardé.
   return nav === 'es' ? 'es' : nav === 'ca' ? 'ca' : 'fr'
 }
+
+/** Le nom de chaque langue dans sa propre langue : c'est ainsi qu'un lecteur d'écran doit
+ *  annoncer les boutons du sélecteur, plutôt que d'épeler « C A », « E S ». */
+export const LANG_NAMES = Object.fromEntries(LANGS.map((l) => [l, messages[l].langName])) as Record<Lang, string>
 
 export const lang = ref<Lang>(initialLang())
 export const t = computed(() => messages[lang.value])

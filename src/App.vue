@@ -19,7 +19,9 @@ const stage = ref<HTMLElement | null>(null)
 function open(tr: Track, opts: { drawn?: boolean; autoplay?: boolean } = {}) {
   if (!catalog.value) return
   drawn.value = !!opts.drawn
-  player.load(tr, catalog.value.url(tr), opts.autoplay ?? true)
+  const autoplay = opts.autoplay ?? true
+  player.load(tr, catalog.value.url(tr), autoplay)
+  if (autoplay) announce(shortLabel(tr, t.value).replace(' · ', ', '))
   history.replaceState(null, '', urlFor(lang.value, `${tr.book}/${tr.verse}${tr.part}`))
   /* On ne ramène la carte à l'écran que si elle en est entièrement sortie. La version
      précédente la recentrait dès qu'elle dépassait du bas : sur téléphone, où la carte est
@@ -30,6 +32,19 @@ function open(tr: Track, opts: { drawn?: boolean; autoplay?: boolean } = {}) {
     const r = el.getBoundingClientRect()
     if (r.bottom <= 0 || r.top >= innerHeight) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   })
+}
+
+/**
+ * Ce qui s'ouvre est annoncé aux lecteurs d'écran : sans ça, un tirage ne dit rien, seul
+ * l'audio démarre. La zone est **permanente** — une zone injectée à la volée n'est pas
+ * toujours lue — et on la vide d'abord, pour qu'un même texte soit annoncé deux fois.
+ * Le point médian de « Livre V · Verset 22 » devient une virgule : certains lecteurs le
+ * prononcent. Rien n'est annoncé au chargement d'un lien : le titre de l'onglet suffit.
+ */
+const announcement = ref('')
+function announce(text: string) {
+  announcement.value = ''
+  setTimeout(() => (announcement.value = text), 60)
 }
 
 function draw() {
@@ -161,9 +176,12 @@ onMounted(() => addEventListener('keydown', onKey))
       <DrawBar v-if="catalog" @draw="draw" />
 
       <main ref="stage" class="card pane" :class="{ idle: !player.track.value }">
+      <!-- Recréé au changement de langue seulement, jamais au changement de verset : un
+           composant recréé perd le focus, qui retombait en haut de la page à chaque Entrée,
+           chaque verset suivant — un lecteur d'écran s'y retrouvait « nulle part ». -->
       <NowPlaying
         v-if="catalog"
-        :key="`${lang}-${player.track.value?.id ?? 'buit'}`"
+        :key="lang"
         :catalog="catalog"
         :track="player.track.value"
         :drawn="drawn"
@@ -178,6 +196,8 @@ onMounted(() => addEventListener('keydown', onKey))
         <p v-else class="soon">{{ t.soon }}</p>
       </main>
     </div>
+
+    <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
 
     <footer class="card foot">
       <!-- Légende du clavier : la touche dessinée comme une touche, puis ce qu'elle fait. -->

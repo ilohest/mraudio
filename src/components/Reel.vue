@@ -43,7 +43,7 @@ const vars = computed(() => ({
 
 <template>
   <span class="reel" :class="{ landed, done }" :style="vars">
-    <span class="strip" @transitionend.self="done = true">
+    <span class="strip" aria-hidden="true" @transitionend.self="done = true">
       <span v-for="(it, i) in items" :key="i" class="cell">{{ it }}</span>
     </span>
     <!-- Seule la valeur finale est annoncée : le défilé n'a rien à dire. -->
